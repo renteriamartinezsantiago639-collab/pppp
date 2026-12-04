@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control Escolar</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { background: #f0f0f0; padding: 20px; margin: 0; }
+  .hoja { background: white; max-width: 980px; margin: auto; padding: 20px; border: 1px solid #ccc; }
+  h1 { text-align: center; font-size: 22px; margin: 0 0 5px 0; }
+  p.sub { text-align: center; color: #666; margin: 0 0 20px 0; }
+  nav { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 3px solid #217346; }
+  nav button { flex: 1; background: #e4e4e4; color: #333; border: none; padding: 12px; font-size: 15px; cursor: pointer; border-radius: 5px 5px 0 0; }
+  nav button.activo { background: #217346; color: white; font-weight: bold; }
+  .seccion { display: none; }
+  .seccion.visible { display: block; }
+  .ficha { max-width: 420px; margin: auto; border: 2px solid #217346; border-radius: 10px; padding: 20px; text-align: center; }
+  .avatar { width: 90px; height: 90px; border-radius: 50%; background: #217346; color: white; font-size: 32px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin: auto; }
+  .ficha h2 { margin: 12px 0 4px; }
+  .ficha p { margin: 6px 0; }
+  .notas { display: flex; gap: 10px; margin: 15px 0; }
+  .notas div { flex: 1; background: #f2f2f2; padding: 10px; border-radius: 5px; font-size: 13px; }
+  .notas b { display: block; font-size: 22px; }
+  #fEstatus { padding: 10px; border-radius: 5px; }
+  .resumen { display: flex; gap: 15px; margin-bottom: 20px; }
+  .caja { flex: 1; border: 2px solid #333; padding: 12px; text-align: center; background: #f9f9f9; }
+  .caja b { display: block; font-size: 14px; }
+  .caja span { font-size: 26px; font-weight: bold; color: #217346; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; min-width: 650px; border-collapse: collapse; }
+  th { background: #217346; color: white; padding: 10px 5px; border: 1px solid #1a5c38; font-size: 14px; }
+  td { border: 1px solid #ccc; padding: 5px; text-align: center; }
+  tr:nth-child(even) td { background: #f2f2f2; }
+  .promedio { font-weight: bold; font-size: 16px; }
+  .aprobado { background: #d4edda !important; color: #155724; font-weight: bold; }
+  .reprobado { background: #f8d7da !important; color: #721c24; font-weight: bold; }
+</style>
+</head>
+<body>
+
+<div class="hoja">
+  <h1>Control Escolar</h1>
+  <p class="sub">Parciales 1, 2 y 3</p>
+
+  <nav>
+    <button id="btn-estudiante" class="activo" onclick="mostrar('estudiante')">Estudiante</button>
+    <button id="btn-calificaciones" onclick="mostrar('calificaciones')">Tabla de Calificaciones</button>
+  </nav>
+
+  <section id="estudiante" class="seccion visible">
+    <div class="ficha">
+      <div class="avatar" id="fIniciales"></div>
+      <h2 id="fNombre"></h2>
+      <p id="fGrado"></p>
+      <div class="notas">
+        <div>Parcial 1<b id="f1"></b></div>
+        <div>Parcial 2<b id="f2"></b></div>
+        <div>Parcial 3<b id="f3"></b></div>
+      </div>
+      <p>Promedio: <b id="fPromedio"></b></p>
+      <p id="fEstatus"></p>
+    </div>
+  </section>
+
+  <section id="calificaciones" class="seccion">
+    <div class="resumen">
+      <div class="caja"><b>Total Alumnos</b><span id="total">0</span></div>
+      <div class="caja"><b>Aprobados</b><span id="aprobados">0</span></div>
+      <div class="caja"><b>Reprobados</b><span id="reprobados">0</span></div>
+    </div>
+    <div class="scroll">
+      <table id="tabla">
+        <thead>
+          <tr><th>No.</th><th>Nombre</th><th>Grado</th><th>Parcial 1</th><th>Parcial 2</th><th>Parcial 3</th><th>Promedio</th><th>Estatus</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+{{ alumnos|json_script:"datos-alumnos" }}
+<script>
+const alumnos = JSON.parse(document.getElementById("datos-alumnos").textContent);
+const tbody = document.querySelector("#tabla tbody");
+const poner = (id, texto) => document.getElementById(id).textContent = texto;
+
+function mostrar(id) {
+  document.querySelectorAll(".seccion").forEach(s => s.classList.toggle("visible", s.id === id));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("activo", b.id === "btn-" + id));
+}
+
+function crearFila(nombre, grado, p1, p2, p3) {
+  const tr = document.createElement("tr");
+  const valores = [tbody.rows.length + 1, nombre, grado, p1, p2, p3, "", ""];
+  valores.forEach(v => tr.insertCell().textContent = v);
+  tr.cells[6].className = "promedio";
+  tr.cells[7].className = "estatus";
+  tbody.appendChild(tr);
+}
+
+function calcular() {
+  let aprob = 0, reprob = 0;
+  [...tbody.rows].forEach(fila => {
+    const notas = [3, 4, 5].map(i => parseFloat(fila.cells[i].textContent) || 0);
+    const prom = (notas[0] + notas[1] + notas[2]) / 3;
+    const est = fila.querySelector(".estatus");
+    fila.querySelector(".promedio").textContent = prom.toFixed(1);
+    if (prom >= 6) { est.textContent = "Aprobado"; est.className = "estatus aprobado"; aprob++; }
+    else { est.textContent = "Reprobado"; est.className = "estatus reprobado"; reprob++; }
+  });
+  poner("total", tbody.rows.length);
+  poner("aprobados", aprob);
+  poner("reprobados", reprob);
+  verSantiago();
+}
+
+function verSantiago() {
+  const fila = tbody.rows[0]; // primer alumno del Excel
+  if (!fila) return;
+  const v = [1, 2, 3, 4, 5].map(i => fila.cells[i].textContent);
+  const nombre = v[0] || "Alumno sin nombre";
+  poner("fIniciales", nombre.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join("").toUpperCase());
+  poner("fNombre", nombre);
+  poner("fGrado", "Grado: " + (v[1] || "-"));
+  poner("f1", v[2] || "-");
+  poner("f2", v[3] || "-");
+  poner("f3", v[4] || "-");
+  poner("fPromedio", fila.querySelector(".promedio").textContent);
+  const est = fila.querySelector(".estatus");
+  const caja = document.getElementById("fEstatus");
+  caja.textContent = est.textContent;
+  caja.className = est.classList.contains("aprobado") ? "aprobado" : "reprobado";
+}
+
+alumnos.forEach(a => crearFila(...a));
+calcular();
+</script>
+</body>
+</html>
